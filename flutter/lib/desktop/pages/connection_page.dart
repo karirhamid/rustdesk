@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_hbb/common/widgets/connection_page_title.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/popup_menu.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -300,16 +299,11 @@ class _ConnectionPageState extends State<ConnectionPage>
         Expanded(
             child: Column(
           children: [
-            Row(
-              children: [
-                Flexible(child: _buildRemoteIDTextField(context)),
-              ],
-            ).marginOnly(top: 22),
-            SizedBox(height: 12),
-            Divider().paddingOnly(right: 12),
-            Expanded(child: PeerTabPage()),
+            // RTDESK: AnyDesk-style address bar across the top, sessions below.
+            _buildRemoteIDTextField(context),
+            Expanded(child: PeerTabPage().paddingOnly(left: 12.0, top: 8.0)),
           ],
-        ).paddingOnly(left: 12.0)),
+        )),
         if (!isOutgoingOnly) const Divider(height: 1),
         if (!isOutgoingOnly) OnlineStatusWidget()
       ],
@@ -335,17 +329,18 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
     var w = Container(
-      width: 320 + 20 * 2,
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
-          border: Border.all(color: MyTheme.color(context).border!)),
+          color: Theme.of(context).colorScheme.background,
+          border: Border(
+              bottom: BorderSide(color: MyTheme.color(context).border!))),
       child: Ink(
-        child: Column(
+        child: Row(
           children: [
-            getConnectionPageTitle(context, false).marginOnly(bottom: 15),
-            Row(
+            Flexible(
+                child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Row(
               children: [
                 Expanded(
                     child: RawAutocomplete<Peer>(
@@ -413,7 +408,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                           focusNode: fieldFocusNode,
                           style: const TextStyle(
                             fontFamily: MyTheme.monoFont,
-                            fontSize: 20,
+                            fontSize: 17,
                             fontWeight: FontWeight.w500,
                             height: 1.4,
                           ),
@@ -423,11 +418,14 @@ class _ConnectionPageState extends State<ConnectionPage>
                           decoration: InputDecoration(
                               filled: false,
                               counterText: '',
+                              isDense: true,
+                              prefixIcon: const Icon(Icons.search_rounded,
+                                  size: 20),
                               hintText: _idInputFocused.value
                                   ? null
                                   : translate('Enter Remote ID'),
                               contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 15, vertical: 13)),
+                                  horizontal: 12, vertical: 10)),
                           controller: fieldTextEditingController,
                           inputFormatters: [IDTextInputFormatter()],
                           onChanged: (v) {
@@ -507,17 +505,17 @@ class _ConnectionPageState extends State<ConnectionPage>
                   },
                 )),
               ],
-            ),
+            ))),
             Padding(
-              padding: const EdgeInsets.only(top: 13.0),
-              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              padding: const EdgeInsets.only(left: 10.0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(
                   height: 36.0,
                   child: ElevatedButton.icon(
                     onPressed: () {
                       onConnect();
                     },
-                    icon: const Icon(Icons.connected_tv_rounded, size: 16),
+                    icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                     label: Text(translate("Connect")),
                   ),
                 ),
@@ -614,7 +612,6 @@ class _ConnectionPageState extends State<ConnectionPage>
         ),
       ),
     );
-    return Container(
-        constraints: const BoxConstraints(maxWidth: 600), child: w);
+    return w;
   }
 }

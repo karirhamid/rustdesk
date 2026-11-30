@@ -303,7 +303,14 @@ class _PeerCardState extends State<_PeerCard>
               children: [
                 Expanded(
                   child: Container(
-                    color: str2color('${peer.id}${peer.platform}', 0x7f),
+                    // RTDESK: one blue "screen" for every tile, like AnyDesk's thumbnails.
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF545BE9), Color(0xFF2B2F7A)],
+                      ),
+                    ),
                     child: Row(
                       children: [
                         Expanded(

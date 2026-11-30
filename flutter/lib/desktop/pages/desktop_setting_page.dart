@@ -307,9 +307,8 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
       translate('Settings'),
       textAlign: TextAlign.left,
       style: const TextStyle(
-        color: _accentColor,
         fontSize: _kTitleFontSize,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w700,
       ),
     );
     return Row(
@@ -352,10 +351,20 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
   Widget _listItem({required _TabInfo tab}) {
     return Obx(() {
       bool selected = tab.key == selectedTab.value;
-      return SizedBox(
+      // RTDESK: AnyDesk-style list: the selected section sits on a soft blue background.
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      return Container(
         width: _kTabWidth,
-        height: _kTabHeight,
+        height: _kTabHeight - 4,
+        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: selected
+              ? (isDark ? MyTheme.accentSoftDark : MyTheme.accentSoft)
+              : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
         child: InkWell(
+          borderRadius: BorderRadius.circular(8),
           onTap: () {
             if (selectedTab.value != tab.key) {
               int index = DesktopSettingPage.tabKeys.indexOf(tab.key);
@@ -367,22 +376,20 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
             selectedTab.value = tab.key;
           },
           child: Row(children: [
-            Container(
-              width: 4,
-              height: _kTabHeight * 0.7,
-              color: selected ? _accentColor : null,
-            ),
             Icon(
               selected ? tab.selected : tab.unselected,
               color: selected ? _accentColor : null,
               size: 20,
-            ).marginOnly(left: 13, right: 10),
-            Text(
-              translate(tab.label),
-              style: TextStyle(
-                  color: selected ? _accentColor : null,
-                  fontWeight: FontWeight.w400,
-                  fontSize: _kContentFontSize),
+            ).marginOnly(left: 12, right: 10),
+            Flexible(
+              child: Text(
+                translate(tab.label),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    color: selected ? _accentColor : null,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    fontSize: _kContentFontSize),
+              ),
             ),
           ]),
         ),

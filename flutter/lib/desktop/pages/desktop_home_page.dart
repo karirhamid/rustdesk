@@ -92,6 +92,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isOutgoingOnly && !bind.isDisableSettings())
+        _rtdeskUnattendedLink(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),
@@ -415,6 +417,36 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  // RTDESK: AnyDesk-style shortcut to the permanent password, under the password box.
+  Widget _rtdeskUnattendedLink(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => DesktopSettingPage.switch2page(SettingsTabKey.safety),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_outline_rounded,
+                size: 15, color: MyTheme.accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                translate('rtdesk-set-unattended-password'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: MyTheme.accent,
+                  decoration: TextDecoration.underline,
+                  decorationColor: MyTheme.accent,
+                ),
+              ),
+            ),
+          ],
+        ).paddingSymmetric(vertical: 4),
+      ),
+    ).marginOnly(left: 20, right: 16, bottom: 12);
+  }
+
   buildTip(BuildContext context) {
     final isOutgoingOnly = bind.isOutgoingOnly();
     return Padding(
@@ -430,7 +462,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    translate("Your Desktop"),
+                    translate("rtdesk-this-desk"),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),

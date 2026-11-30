@@ -355,6 +355,27 @@ class _ToolbarTheme {
   static Color? dividerColor(BuildContext context) =>
       MyTheme.color(context).divider;
 
+  // RTDESK: AnyDesk-style flat buttons: no filled square, the icon carries the colour
+  // (red for close / recording, grey when off) and hovering tints the background.
+  static Color flatIconColor(BuildContext context, Color base) {
+    if (base == redColor || base == hoverRedColor) {
+      return const Color(0xFFDB2B33);
+    }
+    if (base == inactiveColor || base == hoverInactiveColor) {
+      return MyTheme.darkGray;
+    }
+    return Theme.of(context).brightness == Brightness.dark
+        ? Colors.white.withOpacity(0.85)
+        : MyTheme.content;
+  }
+
+  static Color flatHoverColor(BuildContext context, Color base) {
+    if (base == redColor || base == hoverRedColor) {
+      return const Color(0x26DB2B33);
+    }
+    return MyTheme.accent.withOpacity(0.14);
+  }
+
   static MenuStyle defaultMenuStyle(BuildContext context) => MenuStyle(
         side: MaterialStateProperty.all(BorderSide(
           width: 1,
@@ -3027,10 +3048,13 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.assetName != null || widget.icon != null);
+    final flat = widget.icon == null;
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.assetName!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          colorFilter: ColorFilter.mode(
+              _ToolbarTheme.flatIconColor(context, widget.color),
+              BlendMode.srcIn),
           width: _ToolbarTheme.buttonSize,
           height: _ToolbarTheme.buttonSize,
         );
@@ -3054,7 +3078,12 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
                     decoration: BoxDecoration(
                       borderRadius:
                           BorderRadius.circular(_ToolbarTheme.iconRadius),
-                      color: hover ? widget.hoverColor : widget.color,
+                      color: flat
+                          ? (hover
+                              ? _ToolbarTheme.flatHoverColor(
+                                  context, widget.color)
+                              : Colors.transparent)
+                          : (hover ? widget.hoverColor : widget.color),
                     ),
                     child: icon)),
           )),
@@ -3112,10 +3141,13 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.svg != null || widget.icon != null);
+    final flat = widget.icon == null;
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.svg!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
+          colorFilter: ColorFilter.mode(
+              _ToolbarTheme.flatIconColor(context, widget.color),
+              BlendMode.srcIn),
           width: _ToolbarTheme.buttonSize,
           height: _ToolbarTheme.buttonSize,
         );
@@ -3137,7 +3169,12 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
                         decoration: BoxDecoration(
                           borderRadius:
                               BorderRadius.circular(_ToolbarTheme.iconRadius),
-                          color: hover ? widget.hoverColor : widget.color,
+                          color: flat
+                              ? (hover
+                                  ? _ToolbarTheme.flatHoverColor(
+                                      context, widget.color)
+                                  : Colors.transparent)
+                              : (hover ? widget.hoverColor : widget.color),
                         ),
                         child: icon))),
             menuChildren: widget
