@@ -351,6 +351,10 @@ extension StringExtension on String {
 
 const Size kConnectionManagerWindowSizeClosedChat = Size(300, 490);
 const Size kConnectionManagerWindowSizeOpenChat = Size(700, 490);
+// RTDESK: the accept / session window is one fixed size, centred on the screen, with the
+// connection card on the left and the Chat / file transfer panel on the right.
+const Size kRtdeskCmWindowSize = Size(720, 500);
+const double kRtdeskCmLeftWidth = 300;
 // Tabbar transition duration, now we remove the duration
 const Duration kTabTransitionDuration = Duration.zero;
 const double kEmptyMarginTop = 50;

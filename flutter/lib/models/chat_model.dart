@@ -15,7 +15,6 @@ import 'package:uuid/uuid.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../consts.dart';
 import '../common.dart';
 import '../common/widgets/overlay.dart';
 import '../main.dart';
@@ -93,6 +92,9 @@ class ChatModel with ChangeNotifier {
 
   MessageKey _currentKey = MessageKey('', -2); // -2 is invalid value
   late bool _isShowCMSidePage = false;
+
+  /// RTDESK: tab of the accept / session window's right panel (0 = Chat, 1 = file transfer).
+  final RxInt rtdeskCmSideTab = 0.obs;
 
   Map<MessageKey, MessageBody> get messages => _messages;
 
@@ -262,6 +264,8 @@ class ChatModel with ChangeNotifier {
   showChatPage(MessageKey key) async {
     if (isDesktop) {
       if (isConnManager) {
+        // RTDESK: the chat panel is always visible; a new message brings its tab forward.
+        rtdeskCmSideTab.value = 0;
         if (!_isShowCMSidePage) {
           await toggleCMChatPage(key);
         }
@@ -294,12 +298,12 @@ class ChatModel with ChangeNotifier {
   toggleCMSidePage() async {
     if (_togglingCMSidePage) return false;
     _togglingCMSidePage = true;
+    // RTDESK: the window keeps one size and stays where it is (centred at first); the chat
+    // panel is part of it, so toggling only records the state.
     if (_isShowCMSidePage) {
       _isShowCMSidePage = !_isShowCMSidePage;
       notifyListeners();
       await windowManager.show();
-      await windowManager.setSizeAlignment(
-          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
     } else {
       final currentSelectedTab =
           gFFI.serverModel.tabController.state.value.selectedTabInfo;
@@ -310,8 +314,6 @@ class ChatModel with ChangeNotifier {
       }
       requestChatInputFocus();
       await windowManager.show();
-      await windowManager.setSizeAlignment(
-          kConnectionManagerWindowSizeOpenChat, Alignment.topRight);
       _isShowCMSidePage = !_isShowCMSidePage;
       notifyListeners();
     }

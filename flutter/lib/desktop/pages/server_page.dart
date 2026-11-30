@@ -17,6 +17,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../common.dart';
+import '../../common/formatter/id_formatter.dart';
 import '../../common/widgets/chat_page.dart';
 import '../../models/file_model.dart';
 import '../../models/platform_model.dart';
@@ -29,6 +30,19 @@ import '../../models/server_model.dart';
 /// sets it (`ConnectionManagerState`) and the handler that reads it (`_DesktopServerPageState`)
 /// are different widgets.
 bool _cmClosedByOperator = false;
+
+// RTDESK: when this window first saw each connection ask, start and end, for the session
+// events shown above the chat (like "Session request received 10:50").
+final Map<int, DateTime> _rtdeskRequestAt = {};
+final Map<int, DateTime> _rtdeskStartAt = {};
+final Map<int, DateTime> _rtdeskEndAt = {};
+
+void _rtdeskNoteTimes(Client client) {
+  final now = DateTime.now();
+  _rtdeskRequestAt.putIfAbsent(client.id, () => now);
+  if (client.authorized) _rtdeskStartAt.putIfAbsent(client.id, () => now);
+  if (client.disconnected) _rtdeskEndAt.putIfAbsent(client.id, () => now);
+}
 
 class DesktopServerPage extends StatefulWidget {
   const DesktopServerPage({Key? key}) : super(key: key);
@@ -175,6 +189,9 @@ class ConnectionManagerState extends State<ConnectionManager>
   @override
   Widget build(BuildContext context) {
     final serverModel = Provider.of<ServerModel>(context);
+    for (final c in serverModel.clients) {
+      _rtdeskNoteTimes(c);
+    }
     pointerHandler(PointerEvent e) {
       if (serverModel.cmHiddenTimer != null) {
         serverModel.cmHiddenTimer!.cancel();
@@ -222,55 +239,36 @@ class ConnectionManagerState extends State<ConnectionManager>
                   ],
                 );
               },
-              pageViewBuilder: (pageView) => LayoutBuilder(
-                builder: (context, constrains) {
-                  var borderWidth = 0.0;
-                  if (constrains.maxWidth >
-                      kConnectionManagerWindowSizeClosedChat.width) {
-                    borderWidth = kConnectionManagerWindowSizeOpenChat.width -
-                        constrains.maxWidth;
-                  } else {
-                    borderWidth = kConnectionManagerWindowSizeClosedChat.width -
-                        constrains.maxWidth;
-                  }
-                  if (borderWidth < 0 || borderWidth > 50) {
-                    borderWidth = 0;
-                  }
-                  final realClosedWidth =
-                      kConnectionManagerWindowSizeClosedChat.width -
-                          borderWidth;
-                  final realChatPageWidth =
-                      constrains.maxWidth - realClosedWidth;
-                  final row = Row(children: [
-                    if (constrains.maxWidth >
-                        kConnectionManagerWindowSizeClosedChat.width)
-                      Consumer<ChatModel>(
-                          builder: (_, model, child) => SizedBox(
-                                width: realChatPageWidth,
-                                child: allowRemoteCMModification()
-                                    ? buildSidePage()
-                                    : buildRemoteBlock(
-                                        child: buildSidePage(),
-                                        block: _sidePageBlock,
-                                        mask: true),
-                              )),
-                    SizedBox(
-                        width: realClosedWidth,
-                        child: SizedBox(
-                            width: realClosedWidth,
-                            child: allowRemoteCMModification()
-                                ? pageView
-                                : buildRemoteBlock(
-                                    child: _buildKeyEventBlock(pageView),
-                                    block: _controlPageBlock,
-                                    mask: false,
-                                  ))),
-                  ]);
-                  return Container(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    child: row,
-                  );
-                },
+              // RTDESK: laid out like AnyDesk's accept window: the connection card
+              // (who, permissions, buttons) on the left, Chat / file transfer on the right.
+              pageViewBuilder: (pageView) => Container(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                child: Row(children: [
+                  SizedBox(
+                    width: kRtdeskCmLeftWidth,
+                    child: allowRemoteCMModification()
+                        ? pageView
+                        : buildRemoteBlock(
+                            child: _buildKeyEventBlock(pageView),
+                            block: _controlPageBlock,
+                            mask: false,
+                          ),
+                  ),
+                  VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: MyTheme.color(context).border),
+                  Expanded(
+                    child: Consumer<ChatModel>(
+                      builder: (_, model, child) => allowRemoteCMModification()
+                          ? buildSidePage()
+                          : buildRemoteBlock(
+                              child: buildSidePage(),
+                              block: _sidePageBlock,
+                              mask: true),
+                    ),
+                  ),
+                ]),
               ),
             ),
           );
@@ -281,12 +279,7 @@ class ConnectionManagerState extends State<ConnectionManager>
     if (selected < 0 || selected >= gFFI.serverModel.clients.length) {
       return Offstage();
     }
-    final clientType = gFFI.serverModel.clients[selected].type_();
-    if (clientType == ClientType.file) {
-      return _FileTransferLogPage();
-    } else {
-      return ChatPage(type: ChatPageType.desktopCM);
-    }
+    return _RtdeskSidePanel(client: gFFI.serverModel.clients[selected]);
   }
 
   Widget _buildKeyEventBlock(Widget child) {
@@ -381,8 +374,143 @@ Widget buildConnectionCard(Client client) {
           ),
         )
       ],
-    ).paddingSymmetric(vertical: 4.0, horizontal: 8.0),
+    ).paddingSymmetric(vertical: 14.0, horizontal: 14.0),
   );
+}
+
+/// RTDESK: right side of the accept / session window: "Chat" and "Transfer file" tabs, with
+/// the session events (request received, session started / ended) above the chat.
+class _RtdeskSidePanel extends StatelessWidget {
+  final Client client;
+
+  const _RtdeskSidePanel({Key? key, required this.client}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final tab = gFFI.chatModel.rtdeskCmSideTab;
+    return Obx(() {
+      final current = tab.value;
+      return Column(
+        children: [
+          SizedBox(
+            height: 36,
+            child: Row(
+              children: [
+                Expanded(child: _tabButton(context, 'Chat', 0, current)),
+                Expanded(
+                    child: _tabButton(context, 'Transfer file', 1, current)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: current == 0
+                ? Column(
+                    children: [
+                      _RtdeskSessionEvents(client: client),
+                      Expanded(child: ChatPage(type: ChatPageType.desktopCM)),
+                    ],
+                  )
+                : _FileTransferLogPage(),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _tabButton(
+      BuildContext context, String label, int index, int current) {
+    final selected = index == current;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: () => checkClickTime(client.id, () {
+        gFFI.chatModel.rtdeskCmSideTab.value = index;
+        if (index == 0) {
+          client.unreadChatMessageCount.value = 0;
+          gFFI.chatModel
+              .changeCurrentKey(MessageKey(client.peerId, client.id));
+        }
+      }),
+      child: Container(
+        alignment: Alignment.center,
+        color: selected
+            ? MyTheme.accent
+            : (isDark ? MyTheme.insetDark : MyTheme.inset),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                translate(label),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : null,
+                ),
+              ),
+            ),
+            if (index == 0)
+              unreadMessageCountBuilder(client.unreadChatMessageCount)
+                  .marginOnly(left: 6),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RtdeskSessionEvents extends StatelessWidget {
+  final Client client;
+
+  const _RtdeskSessionEvents({Key? key, required this.client})
+      : super(key: key);
+
+  String _hm(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Widget _row(IconData icon, Color color, String text, DateTime? at) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            translate(text),
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+        if (at != null)
+          Text(_hm(at),
+              style: TextStyle(fontSize: 11, color: MyTheme.darkGray)),
+      ],
+    ).paddingSymmetric(vertical: 3);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+              color: MyTheme.color(context).border ?? MyTheme.border),
+        ),
+      ),
+      child: Column(
+        children: [
+          _row(Icons.login_rounded, MyTheme.accent, 'rtdesk-cm-request',
+              _rtdeskRequestAt[client.id]),
+          if (client.authorized)
+            _row(Icons.check_circle_rounded, const Color(0xFF009956),
+                'rtdesk-cm-started', _rtdeskStartAt[client.id]),
+          if (client.disconnected)
+            _row(Icons.cancel_rounded, const Color(0xFFDB2B33),
+                'rtdesk-cm-ended', _rtdeskEndAt[client.id]),
+        ],
+      ),
+    );
+  }
 }
 
 class _AppIcon extends StatelessWidget {
@@ -455,128 +583,91 @@ class _CmHeaderState extends State<_CmHeader>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14.0),
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [
-            Color(0xFF6B79F9),
-            Color(0xFF4246C2),
-          ],
-        ),
-      ),
-      margin: EdgeInsets.symmetric(horizontal: 5.0, vertical: 10.0),
-      padding: EdgeInsets.only(
-        top: 10.0,
-        bottom: 10.0,
-        left: 10.0,
-        right: 5.0,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildClientAvatar().marginOnly(right: 10.0),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
+    // RTDESK: AnyDesk-style header: a large square picture, then the name, the ID and the
+    // state with the session time.
+    final muted = Theme.of(context).brightness == Brightness.dark
+        ? MyTheme.darkGray
+        : MyTheme.contentMuted;
+    Widget extra(String text) => Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: muted, fontSize: 12),
+        ).marginOnly(top: 2);
+    final Color stateColor = !client.authorized
+        ? const Color(0xFFE8A317)
+        : client.disconnected
+            ? const Color(0xFFDB2B33)
+            : const Color(0xFF009956);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildClientAvatar(),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                client.name.isEmpty ? '-' : client.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+              ),
+              Text(
+                '(${formatID(client.peerId)})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontFamily: MyTheme.monoFont, fontSize: 12.5, color: muted),
+              ).marginOnly(top: 2),
+              if (client.type_() == ClientType.terminal)
+                extra(translate("Terminal")),
+              if (client.type_() == ClientType.file)
+                extra(translate("Transfer file")),
+              if (client.type_() == ClientType.camera)
+                extra(translate("View camera")),
+              if (client.portForward.isNotEmpty)
+                extra("Port Forward: ${client.portForward}"),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                        color: stateColor, shape: BoxShape.circle),
+                  ).marginOnly(right: 6),
+                  Flexible(
                     child: Text(
-                  client.name,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  maxLines: 1,
-                )),
-                FittedBox(
-                  child: Text(
-                    "(${client.peerId})",
-                    style: TextStyle(color: Colors.white, fontSize: 14),
-                  ),
-                ),
-                if (client.type_() == ClientType.terminal)
-                  FittedBox(
-                    child: Text(
-                      translate("Terminal"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                if (client.type_() == ClientType.file)
-                  FittedBox(
-                    child: Text(
-                      translate("Transfer file"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                if (client.type_() == ClientType.camera)
-                  FittedBox(
-                    child: Text(
-                      translate("View camera"),
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                if (client.portForward.isNotEmpty)
-                  FittedBox(
-                    child: Text(
-                      "Port Forward: ${client.portForward}",
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ),
-                SizedBox(height: 10.0),
-                FittedBox(
-                    child: Row(
-                  children: [
-                    Text(
                       client.authorized
                           ? client.disconnected
                               ? translate("Disconnected")
                               : translate("Connected")
                           : "${translate("Request access to your device")}...",
-                      style: TextStyle(color: Colors.white),
-                    ).marginOnly(right: 8.0),
-                    if (client.authorized)
-                      Obx(
-                        () => Text(
-                          formatDurationToTime(
-                            Duration(seconds: _time.value),
-                          ),
-                          style: TextStyle(color: Colors.white),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  ),
+                  if (client.authorized && !client.disconnected)
+                    Obx(
+                      () => Text(
+                        formatDurationToTime(
+                          Duration(seconds: _time.value),
                         ),
-                      )
-                  ],
-                ))
-              ],
-            ),
+                        style: TextStyle(
+                            fontFamily: MyTheme.monoFont, fontSize: 12.5),
+                      ),
+                    ).marginOnly(left: 6),
+                ],
+              ),
+            ],
           ),
-          Offstage(
-            offstage: !client.authorized ||
-                (client.type_() != ClientType.remote &&
-                    client.type_() != ClientType.file &&
-                    client.type_() != ClientType.camera),
-            child: IconButton(
-              onPressed: () => checkClickTime(client.id, () {
-                if (client.type_() == ClientType.file) {
-                  gFFI.chatModel.toggleCMFilePage();
-                } else {
-                  gFFI.chatModel
-                      .toggleCMChatPage(MessageKey(client.peerId, client.id));
-                }
-              }),
-              icon: SvgPicture.asset(client.type_() == ClientType.file
-                  ? 'assets/file_transfer.svg'
-                  : 'assets/chat2.svg'),
-              splashRadius: kDesktopIconButtonSplashRadius,
-            ),
-          )
-        ],
-      ),
-    );
+        ),
+      ],
+    ).marginOnly(bottom: 16);
   }
 
   @override
@@ -585,8 +676,8 @@ class _CmHeaderState extends State<_CmHeader>
   Widget _buildClientAvatar() {
     return buildAvatarWidget(
           avatar: client.avatar,
-          size: 70,
-          borderRadius: 15,
+          size: 96,
+          borderRadius: 8,
           fallback: _buildInitialAvatar(),
         ) ??
         _buildInitialAvatar();
@@ -594,19 +685,19 @@ class _CmHeaderState extends State<_CmHeader>
 
   Widget _buildInitialAvatar() {
     return Container(
-      width: 70,
-      height: 70,
+      width: 96,
+      height: 96,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: str2color(client.name),
-        borderRadius: BorderRadius.circular(15.0),
+        color: MyTheme.accent,
+        borderRadius: BorderRadius.circular(8.0),
       ),
       child: Text(
-        client.name.isNotEmpty ? client.name[0] : '?',
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
+        client.name.isNotEmpty ? client.name[0].toUpperCase() : '?',
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
           color: Colors.white,
-          fontSize: 55,
+          fontSize: 48,
         ),
       ),
     );
@@ -627,32 +718,33 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
   Widget buildPermissionIcon(bool enabled, IconData iconData,
       Function(bool)? onTap, String tooltipText,
       {required bool canModify}) {
+    // RTDESK: square toggles like AnyDesk's: filled when allowed, grey when not.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(6.0);
     return Tooltip(
       message: "$tooltipText: ${enabled ? "ON" : "OFF"}",
       waitDuration: Duration.zero,
-      child: Container(
-        decoration: BoxDecoration(
-          color: enabled
-              ? (canModify ? MyTheme.accent : MyTheme.accent.withOpacity(0.6))
-              : Colors.grey[700],
-          borderRadius: BorderRadius.circular(10.0),
-        ),
-        padding: EdgeInsets.all(8.0),
+      child: Material(
+        color: enabled
+            ? (canModify ? MyTheme.accent : MyTheme.accent.withOpacity(0.6))
+            : (isDark ? const Color(0xFF3A3D48) : const Color(0xFFDADBE1)),
+        borderRadius: radius,
         child: InkWell(
+          borderRadius: radius,
           onTap: canModify
               ? () =>
                   checkClickTime(widget.client.id, () => onTap?.call(!enabled))
               : null,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              Expanded(
-                child: Icon(
-                  iconData,
-                  color: Colors.white,
-                ),
-              ),
-            ],
+          child: SizedBox(
+            width: 48,
+            height: 40,
+            child: Icon(
+              iconData,
+              size: 20,
+              color: enabled
+                  ? Colors.white
+                  : (isDark ? MyTheme.darkGray : MyTheme.contentMuted),
+            ),
           ),
         ),
       ),
@@ -661,42 +753,22 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final crossAxisCount = 4;
-    final spacing = 10.0;
+    final spacing = 6.0;
     final canModifyPermission =
         bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) !=
             'N';
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      height: 160.0,
-      margin: EdgeInsets.all(5.0),
-      padding: EdgeInsets.all(5.0),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10.0),
-        color: Theme.of(context).colorScheme.background,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.2),
-            spreadRadius: 1,
-            blurRadius: 1,
-            offset: Offset(0, 1.5),
-          ),
-        ],
-      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             translate("Permissions"),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            textAlign: TextAlign.center,
-          ).marginOnly(left: 4.0, bottom: 8.0),
-          Expanded(
-            child: GridView.count(
-              crossAxisCount: crossAxisCount,
-              padding: EdgeInsets.symmetric(horizontal: spacing),
-              mainAxisSpacing: spacing,
-              crossAxisSpacing: spacing,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ).marginOnly(bottom: 8.0),
+          Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
               children: client.type_() == ClientType.camera
                   ? [
                       buildPermissionIcon(
@@ -854,9 +926,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                           translate('Enable privacy mode'),
                           canModify: canModifyPermission,
                         )
-                    ],
-            ),
-          ),
+                    ]),
         ],
       ),
     );
@@ -1020,7 +1090,7 @@ class _CmControlPanel extends StatelessWidget {
           offstage: !showElevation,
           child: buildButton(
             context,
-            color: MyTheme.accent,
+            color: const Color(0xFF009956),
             onClick: () {
               handleElevate(context);
               windowManager.minimize();
@@ -1083,10 +1153,10 @@ class _CmControlPanel extends StatelessWidget {
       children: [
         Offstage(
           offstage: !showElevation || !showAccept,
+          // RTDESK: the window stays open after accepting, like AnyDesk's.
           child: buildButton(context, color: Color(0xFF009956), onClick: () {
             handleAccept(context);
             handleElevate(context);
-            windowManager.minimize();
           },
               text: 'Accept and Elevate',
               icon: Icon(
@@ -1106,11 +1176,12 @@ class _CmControlPanel extends StatelessWidget {
                   children: [
                     buildButton(
                       context,
-                      color: MyTheme.accent,
+                      color: const Color(0xFF009956),
                       onClick: () {
                         handleAccept(context);
-                        windowManager.minimize();
                       },
+                      icon: const Icon(Icons.check_rounded,
+                          color: Colors.white, size: 16),
                       text: 'Accept',
                       textColor: Colors.white,
                     ),
@@ -1120,11 +1191,12 @@ class _CmControlPanel extends StatelessWidget {
             Expanded(
               child: buildButton(
                 context,
-                color: Colors.transparent,
-                border: Border.all(color: MyTheme.hoverBorder),
+                color: const Color(0xFFDB2B33),
                 onClick: handleDisconnect,
-                text: 'Cancel',
-                textColor: null,
+                icon: const Icon(Icons.close_rounded,
+                    color: Colors.white, size: 16),
+                text: 'rtdesk-cm-refuse',
+                textColor: Colors.white,
               ),
             ),
           ],
@@ -1144,24 +1216,29 @@ class _CmControlPanel extends StatelessWidget {
       GestureTapDownCallback? onTapDown}) {
     assert(!(onClick == null && onTapDown == null));
     Widget textWidget;
+    final textStyle = TextStyle(color: textColor, fontWeight: FontWeight.w600);
     if (icon != null) {
-      textWidget = Text(
-        translate(text),
-        style: TextStyle(color: textColor),
-        textAlign: TextAlign.center,
+      textWidget = Flexible(
+        child: Text(
+          translate(text),
+          style: textStyle,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+        ),
       );
     } else {
       textWidget = Expanded(
         child: Text(
           translate(text),
-          style: TextStyle(color: textColor),
+          style: textStyle,
+          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
         ),
       );
     }
-    final borderRadius = BorderRadius.circular(10.0);
+    final borderRadius = BorderRadius.circular(6.0);
     final btn = Container(
-      height: 28,
+      height: 34,
       decoration: BoxDecoration(
           color: color, borderRadius: borderRadius, border: border),
       child: InkWell(

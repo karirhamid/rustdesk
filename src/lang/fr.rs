@@ -790,5 +790,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("rtdesk-open-folder", "Ouvrir le dossier"),
         ("rtdesk-enter-id-tip", "Saisissez l'ID de l'appareil."),
         ("rtdesk-already-open-tip", "Cet appareil est déjà ouvert dans un onglet."),
+        ("rtdesk-cm-request", "Demande de session reçue"),
+        ("rtdesk-cm-started", "Session démarrée"),
+        ("rtdesk-cm-ended", "Session terminée"),
+        ("rtdesk-cm-refuse", "Refuser"),
     ].iter().cloned().collect();
 }

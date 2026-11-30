@@ -285,5 +285,9 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("rtdesk-open-folder", "Open folder"),
         ("rtdesk-enter-id-tip", "Enter the device ID."),
         ("rtdesk-already-open-tip", "This device is already open in a tab."),
+        ("rtdesk-cm-request", "Session request received"),
+        ("rtdesk-cm-started", "Session started"),
+        ("rtdesk-cm-ended", "Session ended"),
+        ("rtdesk-cm-refuse", "Refuse"),
     ].iter().cloned().collect();
 }
