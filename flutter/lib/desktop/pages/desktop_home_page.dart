@@ -241,7 +241,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _boardLabel(context, translate("ID")),
+                _boardLabel(context, translate("rtdesk-your-address")),
                 buildPopupMenu(context),
               ],
             ),

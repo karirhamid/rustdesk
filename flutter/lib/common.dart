@@ -1709,9 +1709,25 @@ const Map<String, Map<String, String>> _rtdeskTexts = {
         'Cet appareil n’est pas encore approuvé, il ne peut donc pas ouvrir de session. Contactez le support à support@riraktech.ma pour le faire approuver.',
     kRtdeskRemoteNotApproved:
         'L’appareil distant n’est pas encore approuvé, il ne peut donc pas être joint. Contactez le support à support@riraktech.ma pour le faire approuver.',
+    // AnyDesk-style screens (2026-11-30); also in src/lang/fr.rs.
+    'rtdesk-this-desk': 'Ce poste de travail',
+    'rtdesk-your-address': 'Votre adresse',
+    'rtdesk-set-unattended-password':
+        'Définir un mot de passe pour l’accès sans surveillance',
+    'rtdesk-cm-request': 'Demande de session reçue',
+    'rtdesk-cm-started': 'Session démarrée',
+    'rtdesk-cm-ended': 'Session terminée',
+    'rtdesk-cm-refuse': 'Refuser',
   },
   'en': {
     'Control Remote Desktop': 'Enter remote address',
+    'rtdesk-this-desk': 'This desk',
+    'rtdesk-your-address': 'Your address',
+    'rtdesk-set-unattended-password': 'Set password for unattended access',
+    'rtdesk-cm-request': 'Session request received',
+    'rtdesk-cm-started': 'Session started',
+    'rtdesk-cm-ended': 'Session ended',
+    'rtdesk-cm-refuse': 'Refuse',
   },
 };
 const kRtdeskNotApprovedTitle = 'Device not approved';

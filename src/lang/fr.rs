@@ -795,6 +795,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("rtdesk-cm-ended", "Session terminée"),
         ("rtdesk-cm-refuse", "Refuser"),
         ("rtdesk-this-desk", "Ce poste de travail"),
+        ("rtdesk-your-address", "Votre adresse"),
         ("rtdesk-set-unattended-password", "Définir un mot de passe pour l’accès sans surveillance"),
     ].iter().cloned().collect();
 }
